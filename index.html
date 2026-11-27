@@ -3565,38 +3565,101 @@ function fitAftalerHeight() {
   } catch (e) { /* صامت: لا نعطّل التطبيق */ }
 }
 
-// (2) صندوق ID: يكتب الرقم فيظهر اسم الزبون فوراً (نفس قاعدة بحث الـ ID: تطابق تام)
+// (2) صندوق ID: يكتب الرقم فيظهر اسم الزبون وبطاقته الكاملة فوراً (x101) — زبائن البرنامج ثم دفتر الهاتف
 function idBoxFind(v) {
   if (!v) return [];
   return (typeof customers !== 'undefined' ? customers : []).filter(c => String(c.idNum || '') === v);
 }
+// زبائن دفتر الهاتف بنفس كود الـ ID (نفس شرط صفحة Search: لا يُعرض من هاتفه مسجّل كزبون فعّال)
+function idBoxFindTb(v) {
+  if (!v || typeof loadTelefonbog !== 'function') return [];
+  try {
+    const active = new Set();
+    (typeof customers !== 'undefined' ? customers : []).forEach(c => { const k = tbTelKey(c.phone || ''); if (k) active.add(k); });
+    return loadTelefonbog().filter(en => String(en.code || '') === v && !(en.phones || []).some(pp => active.has(tbTelKey(pp))));
+  } catch (e) { return []; }
+}
+function idBoxCloseCard() {
+  const e = document.getElementById('idbox-card');
+  if (e) e.remove();
+}
+function idBoxFitCard() {
+  const card = document.getElementById('idbox-card');
+  if (!card) return;
+  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const top = parseFloat(card.style.top) || 0;
+  card.style.maxHeight = Math.max(220, Math.floor(vh - top - 10)) + 'px';
+}
+// نافذة عائمة بجانب الصندوق: نفس محتوى نتائج Search لهذا الـ ID (بطاقة الزبون الكاملة + بطاقة دفتر الهاتف)
+function idBoxShowCard(v) {
+  const html = idBoxFind(v).map(c => cardHTML(c, true)).join('') + tbSearchHTML(v, true);
+  if (!html) { idBoxCloseCard(); return; }
+  let card = document.getElementById('idbox-card');
+  if (!card) {
+    const box = document.getElementById('idbox');
+    if (!box) return;
+    card = document.createElement('div');
+    card.id = 'idbox-card';
+    const r = box.getBoundingClientRect();
+    const vw = window.innerWidth;
+    let left = r.right + 12, top = r.top, width;
+    const avail = vw - left - 12;
+    if (avail >= 420) { width = Math.min(620, avail); }
+    else { left = 12; top = r.bottom + 8; width = Math.min(620, vw - 24); }
+    card.style.cssText = 'position:fixed;left:' + left + 'px;top:' + top + 'px;width:' + width + 'px;z-index:9989;display:flex;flex-direction:column;background:#0d1b2a;border:2px solid #00e5b0;border-radius:14px;box-shadow:0 12px 34px rgba(0,0,0,0.55);overflow:hidden;';
+    card.innerHTML =
+      '<div id="idbox-card-handle" style="cursor:move;touch-action:none;user-select:none;-webkit-user-select:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px 5px 12px;flex-shrink:0;">' +
+        '<span style="color:#00e5b0;font-size:14px;font-weight:900;letter-spacing:1px;">⠿ Kundekort ⠿</span>' +
+        '<button type="button" onclick="idBoxCloseCard()" style="background:#ef4444;border:none;border-radius:8px;color:#fff;width:34px;height:34px;font-size:17px;font-weight:900;cursor:pointer;">✕</button>' +
+      '</div>' +
+      '<div id="idbox-card-body" style="overflow-y:auto;overflow-x:hidden;padding:6px 8px 8px;min-height:0;flex:1;"></div>';
+    document.body.appendChild(card);
+    initFloatDrag(card, card.querySelector('#idbox-card-handle'));
+  }
+  card.querySelector('#idbox-card-body').innerHTML = html;
+  idBoxFitCard();
+}
+if (window.visualViewport) window.visualViewport.addEventListener('resize', idBoxFitCard);
+
 function idBoxLookup() {
   const inp = document.getElementById('idbox-input');
   const out = document.getElementById('idbox-result');
   if (!inp || !out) return;
   const v = inp.value.replace(/\D/g, '');
   if (v !== inp.value) inp.value = v;
-  if (!v) { out.textContent = ''; out.style.color = '#94a3b8'; out.style.cursor = 'default'; return; }
+  if (!v) { out.textContent = ''; out.style.color = '#94a3b8'; out.style.cursor = 'default'; idBoxCloseCard(); return; }
   const res = idBoxFind(v);
-  if (!res.length) { out.textContent = 'Ingen kunde'; out.style.color = '#f87171'; out.style.cursor = 'default'; return; }
-  out.textContent = (res[0].name || '—') + (res.length > 1 ? '  +' + (res.length - 1) : '');
-  out.style.color = '#00e5b0';
-  out.style.cursor = 'pointer';
+  if (res.length) {
+    out.textContent = (res[0].name || '—') + (res.length > 1 ? '  +' + (res.length - 1) : '');
+    out.style.color = '#00e5b0';
+    out.style.cursor = 'pointer';
+    idBoxShowCard(v);
+    return;
+  }
+  const tb = idBoxFindTb(v);
+  if (tb.length) {
+    out.textContent = '📇 ' + (tb[0].name || '—') + (tb.length > 1 ? '  +' + (tb.length - 1) : '');
+    out.style.color = '#c4b5fd';
+    out.style.cursor = 'pointer';
+    idBoxShowCard(v);
+    return;
+  }
+  out.textContent = 'Ingen kunde'; out.style.color = '#f87171'; out.style.cursor = 'default';
+  idBoxCloseCard();
 }
 function idBoxClear() {
   const inp = document.getElementById('idbox-input');
   if (inp) inp.value = '';
   idBoxLookup();
+  idBoxCloseCard();
 }
-// لمس الاسم ← يفتح بطاقة الزبون في صفحة Search (الطريق الموجود أصلاً في التطبيق)
+// لمس الاسم / Enter ← يُظهر البطاقة الكاملة من جديد (إن أغلقتها بـ ✕)
 function idBoxOpen() {
   const inp = document.getElementById('idbox-input');
   if (!inp) return;
   const v = inp.value.replace(/\D/g, '');
-  if (!v || !idBoxFind(v).length) return;
-  switchTab('search');
-  const si = document.getElementById('search-input');
-  if (si) { si.value = v; doSearch(); }
+  if (!v) return;
+  idBoxShowCard(v);
 }
 let idBoxInit = false;
 function idBoxClamp(box) {
