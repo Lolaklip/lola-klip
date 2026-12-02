@@ -4163,6 +4163,12 @@ function triggerAftaleSMS(val, dateKey, timeStr, colSide) {
   const _otherDays = _reminder ? [] : aftaleOtherDaysGroups(dateKey, grpKey);
   const _otherCnt = _otherDays.reduce(function(s, d){ return s + d.items.length; }, 0);
   const _total = group.length + _otherCnt;
+  // x102: رابط صفحة الصالون في رسالة الحجز فقط (لا في التذكير)
+  const SMS_INFO_LINK = 'https://lola-klip-nakskov.numanrotz21.chatgpt.site';
+  const _addLink = function(m) {
+    if (_reminder) return m;
+    return m.replace('Mvh. Lola Klip 🌹', '🌐 Læs mere om os her:\n' + SMS_INFO_LINK + '\n\nMvh. Lola Klip 🌹');
+  };
   function buildMsg(n) {
     // x95: overskrift afhænger af fase (booking/påmindelse) og af i dag / i morgen
     const pre = _reminder
@@ -4218,13 +4224,13 @@ function triggerAftaleSMS(val, dateKey, timeStr, colSide) {
   const _sfx = _reminder ? '_sms2' : '_sms';
   const opts = {
     count: _total,
-    build: buildMsg,
+    build: function(n){ return _addLink(buildMsg(n)); },
     markKeys: group.map(function(g){ return g.key + _sfx; }),
     markOther: _otherDays.reduce(function(a, d){ return a.concat(d.items.map(function(g){ return { dateKey: d.dateKey, key: g.key + '_sms' }; })); }, []),
     markOtherN: _total,
     upcoming: custId ? { idNum: String(custId), dateKey: dateKey, dataKey: selfKey } : null
   };
-  msg = buildMsg(_total);
+  msg = _addLink(buildMsg(_total));
 
   showAftaleSMSConfirm({ name: name, phone: phone, id: custId }, msg, dateKey, targetKey, phaseLabel, phaseIcon, opts);
 }
