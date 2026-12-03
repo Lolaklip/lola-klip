@@ -7820,7 +7820,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ===== x104: Pris-beregner (kun til Rozer — vejledende pris) =====
 const PRIS_CFG = {
-  base: 350,                                  // første 10 cm, alle tre behandlinger
+  permPer10: { alm: 350, tæt: 500, meget: 600 }, // permanent: pris pr. 10 cm
+  base: 350,                                  // første 10 cm (hårfarvning/lysstriber)
   extra: { perm: 200, farve: 150, lys: 150 }, // hver ekstra 10 cm
   tæt: 50,                                    // pr. 10 cm ved tæt hår
   megetTæt: { perm: 100, farve: 75, lys: 75 } // pr. 10 cm ved meget tæt hår
@@ -7828,6 +7829,8 @@ const PRIS_CFG = {
 window._pris = { t: 'perm', cm: 10, d: 'alm' };
 function prisCalc(st) {
   const steps = Math.max(1, Math.round(st.cm / 10));
+  // x105: permanent = pris pr. 10 cm × antal (afhænger af tæthed)
+  if (st.t === 'perm') return PRIS_CFG.permPer10[st.d] * steps;
   let p = PRIS_CFG.base + (steps - 1) * PRIS_CFG.extra[st.t];
   if (st.d === 'tæt') p += steps * PRIS_CFG.tæt;
   else if (st.d === 'meget') p += steps * PRIS_CFG.megetTæt[st.t];
@@ -7865,7 +7868,7 @@ function openPrisCalc() {
     '<div style="background:#101818;color:#fff;border-radius:18px;padding:22px;width:100%;max-width:560px;max-height:94vh;overflow-y:auto;box-sizing:border-box;position:relative;">' +
       '<button onclick="closePrisCalc()" style="position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;background:#e11d2e;color:#fff;border:none;font-size:22px;font-weight:900;cursor:pointer;">✕</button>' +
       '<div style="font-size:26px;font-weight:900;margin:0 50px 10px 0;line-height:1.2;">Beregn prisen for din behandling</div>' +
-      '<div style="font-size:15px;line-height:1.5;color:#cdd;margin-bottom:14px;">De første 10 cm koster 350 kr. for alle tre behandlinger. Hver ekstra 10 cm koster 200 kr. for permanent og 150 kr. for hårfarvning og lysstriber. For hver 10 cm af hele hårlængden lægges 50 kr. til for tæt hår. For meget tæt hår er tillægget 100 kr. ved permanent og 75 kr. ved hårfarvning og lysstriber.</div>' +
+      '<div style="font-size:15px;line-height:1.5;color:#cdd;margin-bottom:14px;">Permanent koster 350 kr. pr. 10 cm for almindeligt hår, 500 kr. pr. 10 cm for tæt hår og 600 kr. pr. 10 cm for meget tæt hår. Hårfarvning og lysstriber: de første 10 cm koster 350 kr., hver ekstra 10 cm koster 150 kr. For hver 10 cm lægges 50 kr. til for tæt hår og 75 kr. for meget tæt hår.</div>' +
       '<div style="font-size:18px;font-weight:800;margin:12px 0 8px;">1. Vælg behandling</div>' +
       '<div id="pris-t" style="display:flex;flex-wrap:wrap;gap:10px;"></div>' +
       '<div style="font-size:18px;font-weight:800;margin:18px 0 8px;">2. Hvor langt er dit hår?</div>' +
