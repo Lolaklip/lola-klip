@@ -778,6 +778,7 @@ async function setCardDuration(secs) {
   <div class="tab-bar">
     <button class="tab active" id="tab-add" onclick="switchTab('add')" style="background:#ffffff !important;"><span class="tab-icon">➕</span><span class="tab-label">New</span></button>
     <button class="tab" id="tab-search" onclick="switchTab('search')" style="background:#ffffff !important;"><span class="tab-icon">🔍</span><span class="tab-label">Search</span></button>
+    <button class="tab" id="tab-pris" onclick="openPrisCalc()" style="background:#ffffff !important;"><span class="tab-icon">💰</span><span class="tab-label">Pris</span></button>
     <button class="tab" id="tab-list" onclick="switchTab('list')" style="background:#ffffff !important;position:relative;display:none;">
       <span id="fastgjort-badge" style="display:none;position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:6px;background:#ffffff;border:2px solid #00c496;border-radius:12px;padding:4px 10px 4px 10px;box-shadow:0 4px 12px rgba(0,0,0,0.2);min-width:80px;text-align:center;z-index:50;">
         <div style="font-size:10px;font-weight:700;color:#00b890;letter-spacing:0.5px;">Fastgjort</div>
@@ -7816,6 +7817,76 @@ document.addEventListener('DOMContentLoaded', () => {
     initFilterLock();
   }
 })();
+
+// ===== x104: Pris-beregner (kun til Rozer — vejledende pris) =====
+const PRIS_CFG = {
+  base: 350,                                  // første 10 cm, alle tre behandlinger
+  extra: { perm: 200, farve: 150, lys: 150 }, // hver ekstra 10 cm
+  tæt: 50,                                    // pr. 10 cm ved tæt hår
+  megetTæt: { perm: 100, farve: 75, lys: 75 } // pr. 10 cm ved meget tæt hår
+};
+window._pris = { t: 'perm', cm: 10, d: 'alm' };
+function prisCalc(st) {
+  const steps = Math.max(1, Math.round(st.cm / 10));
+  let p = PRIS_CFG.base + (steps - 1) * PRIS_CFG.extra[st.t];
+  if (st.d === 'tæt') p += steps * PRIS_CFG.tæt;
+  else if (st.d === 'meget') p += steps * PRIS_CFG.megetTæt[st.t];
+  return p;
+}
+function prisRender() {
+  const st = window._pris;
+  const names = { perm: 'permanent', farve: 'hårfarvning', lys: 'lysstriber' };
+  const on = 'background:#f5d9a8;color:#1a1208;border:2px solid #f5d9a8;';
+  const off = 'background:#1f2a2a;color:#fff;border:2px solid #556;';
+  const b = function(act, key, label, cur) {
+    return '<button onclick="prisSet(\'' + act + '\',\'' + key + '\')" style="padding:12px 16px;border-radius:8px;font-size:18px;font-weight:800;cursor:pointer;' + (cur === key ? on : off) + '">' + label + '</button>';
+  };
+  const set = function(id, html) { const e = document.getElementById(id); if (e) e.innerHTML = html; };
+  set('pris-t', b('t','perm','Permanent',st.t) + b('t','farve','Hårfarvning',st.t) + b('t','lys','Lysstriber',st.t));
+  set('pris-d', b('d','alm','Almindeligt',st.d) + b('d','tæt','Tæt',st.d) + b('d','meget','Meget tæt',st.d));
+  set('pris-cm', st.cm + ' cm');
+  set('pris-sum', prisCalc(st) + ' kr.');
+  set('pris-lbl', 'Vejledende pris for ' + names[st.t]);
+}
+function prisSet(act, v) {
+  const st = window._pris;
+  if (act === 't') st.t = v;
+  else if (act === 'd') st.d = v;
+  else if (act === 'cm') st.cm = Math.min(100, Math.max(10, st.cm + parseInt(v, 10)));
+  prisRender();
+}
+function closePrisCalc() { const o = document.getElementById('pris-overlay'); if (o) o.remove(); }
+function openPrisCalc() {
+  closePrisCalc();
+  const o = document.createElement('div');
+  o.id = 'pris-overlay';
+  o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:99990;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+  o.innerHTML =
+    '<div style="background:#101818;color:#fff;border-radius:18px;padding:22px;width:100%;max-width:560px;max-height:94vh;overflow-y:auto;box-sizing:border-box;position:relative;">' +
+      '<button onclick="closePrisCalc()" style="position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;background:#e11d2e;color:#fff;border:none;font-size:22px;font-weight:900;cursor:pointer;">✕</button>' +
+      '<div style="font-size:26px;font-weight:900;margin:0 50px 10px 0;line-height:1.2;">Beregn prisen for din behandling</div>' +
+      '<div style="font-size:15px;line-height:1.5;color:#cdd;margin-bottom:14px;">De første 10 cm koster 350 kr. for alle tre behandlinger. Hver ekstra 10 cm koster 200 kr. for permanent og 150 kr. for hårfarvning og lysstriber. For hver 10 cm af hele hårlængden lægges 50 kr. til for tæt hår. For meget tæt hår er tillægget 100 kr. ved permanent og 75 kr. ved hårfarvning og lysstriber.</div>' +
+      '<div style="font-size:18px;font-weight:800;margin:12px 0 8px;">1. Vælg behandling</div>' +
+      '<div id="pris-t" style="display:flex;flex-wrap:wrap;gap:10px;"></div>' +
+      '<div style="font-size:18px;font-weight:800;margin:18px 0 8px;">2. Hvor langt er dit hår?</div>' +
+      '<div style="display:flex;align-items:center;gap:18px;">' +
+        '<button onclick="prisSet(\'cm\',-10)" style="width:60px;height:56px;border-radius:8px;background:#1f2a2a;color:#fff;border:2px solid #556;font-size:30px;font-weight:900;cursor:pointer;">−</button>' +
+        '<div id="pris-cm" style="font-size:24px;font-weight:800;min-width:90px;text-align:center;"></div>' +
+        '<button onclick="prisSet(\'cm\',10)" style="width:60px;height:56px;border-radius:8px;background:#1f2a2a;color:#fff;border:2px solid #f5d9a8;font-size:30px;font-weight:900;cursor:pointer;">+</button>' +
+      '</div>' +
+      '<div style="font-size:18px;font-weight:800;margin:18px 0 8px;">3. Hvor tæt er dit hår?</div>' +
+      '<div id="pris-d" style="display:flex;flex-wrap:wrap;gap:10px;"></div>' +
+      '<div style="text-align:center;margin-top:22px;">' +
+        '<div id="pris-lbl" style="font-size:16px;color:#cdd;"></div>' +
+        '<div id="pris-sum" style="font-size:56px;font-weight:900;color:#f5d9a8;line-height:1.2;"></div>' +
+        '<div style="font-size:14px;color:#aab;line-height:1.4;">Den endelige pris aftales i salonen ud fra behandlingstiden, hårets type og tæthed samt produktforbruget.</div>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(o);
+  o.addEventListener('click', function(e) { if (e.target === o) closePrisCalc(); });
+  window._pris = { t: 'perm', cm: 10, d: 'alm' };
+  prisRender();
+}
 </script>
 
 <!-- CONFIRM MODAL -->
