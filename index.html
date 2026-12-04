@@ -7828,13 +7828,14 @@ const PRIS_CFG = {
 };
 window._pris = { t: 'perm', cm: 10, d: 'alm' };
 function prisCalc(st) {
-  const steps = Math.max(1, Math.round(st.cm / 10));
-  // x105: permanent = pris pr. 10 cm × antal (afhænger af tæthed)
-  if (st.t === 'perm') return PRIS_CFG.permPer10[st.d] * steps;
-  let p = PRIS_CFG.base + (steps - 1) * PRIS_CFG.extra[st.t];
-  if (st.d === 'tæt') p += steps * PRIS_CFG.tæt;
-  else if (st.d === 'meget') p += steps * PRIS_CFG.megetTæt[st.t];
-  return p;
+  // x106: beregning pr. 5 cm (første 10 cm uændret, minimum 10 cm)
+  const cm = Math.max(10, st.cm);
+  const h = cm / 5; // antal 5-cm trin
+  if (st.t === 'perm') return Math.round(PRIS_CFG.permPer10[st.d] * cm / 10);
+  let p = PRIS_CFG.base + (h - 2) * (PRIS_CFG.extra[st.t] / 2);
+  if (st.d === 'tæt') p += h * (PRIS_CFG.tæt / 2);
+  else if (st.d === 'meget') p += h * (PRIS_CFG.megetTæt[st.t] / 2);
+  return Math.round(p / 5) * 5; // rundet til nærmeste 5 kr.
 }
 function prisRender() {
   const st = window._pris;
@@ -7855,7 +7856,7 @@ function prisSet(act, v) {
   const st = window._pris;
   if (act === 't') st.t = v;
   else if (act === 'd') st.d = v;
-  else if (act === 'cm') st.cm = Math.min(100, Math.max(10, st.cm + parseInt(v, 10)));
+  else if (act === 'cm') st.cm = Math.min(100, Math.max(10, st.cm + parseInt(v, 10)));  // x106: trin á 5 cm
   prisRender();
 }
 function closePrisCalc() { const o = document.getElementById('pris-overlay'); if (o) o.remove(); }
@@ -7868,14 +7869,14 @@ function openPrisCalc() {
     '<div style="background:#101818;color:#fff;border-radius:18px;padding:22px;width:100%;max-width:560px;max-height:94vh;overflow-y:auto;box-sizing:border-box;position:relative;">' +
       '<button onclick="closePrisCalc()" style="position:absolute;top:10px;right:10px;width:44px;height:44px;border-radius:50%;background:#e11d2e;color:#fff;border:none;font-size:22px;font-weight:900;cursor:pointer;">✕</button>' +
       '<div style="font-size:26px;font-weight:900;margin:0 50px 10px 0;line-height:1.2;">Beregn prisen for din behandling</div>' +
-      '<div style="font-size:15px;line-height:1.5;color:#cdd;margin-bottom:14px;">Permanent koster 350 kr. pr. 10 cm for almindeligt hår, 500 kr. pr. 10 cm for tæt hår og 600 kr. pr. 10 cm for meget tæt hår. Hårfarvning og lysstriber: de første 10 cm koster 350 kr., hver ekstra 10 cm koster 150 kr. For hver 10 cm lægges 50 kr. til for tæt hår og 75 kr. for meget tæt hår.</div>' +
+      '<div style="font-size:15px;line-height:1.5;color:#cdd;margin-bottom:14px;">Permanent koster 350 kr. pr. 10 cm for almindeligt hår, 500 kr. for tæt hår og 600 kr. for meget tæt hår – prisen stiger for hver 5 cm. Hårfarvning og lysstriber: de første 10 cm koster 350 kr., og hver ekstra 5 cm koster 75 kr. Tillæg for tæt hår er 25 kr. og for meget tæt hår 37,5 kr. pr. 5 cm (rundet til nærmeste 5 kr.).</div>' +
       '<div style="font-size:18px;font-weight:800;margin:12px 0 8px;">1. Vælg behandling</div>' +
       '<div id="pris-t" style="display:flex;flex-wrap:wrap;gap:10px;"></div>' +
       '<div style="font-size:18px;font-weight:800;margin:18px 0 8px;">2. Hvor langt er dit hår?</div>' +
       '<div style="display:flex;align-items:center;gap:18px;">' +
-        '<button onclick="prisSet(\'cm\',-10)" style="width:60px;height:56px;border-radius:8px;background:#1f2a2a;color:#fff;border:2px solid #556;font-size:30px;font-weight:900;cursor:pointer;">−</button>' +
+        '<button onclick="prisSet(\'cm\',-5)" style="width:60px;height:56px;border-radius:8px;background:#1f2a2a;color:#fff;border:2px solid #556;font-size:30px;font-weight:900;cursor:pointer;">−</button>' +
         '<div id="pris-cm" style="font-size:24px;font-weight:800;min-width:90px;text-align:center;"></div>' +
-        '<button onclick="prisSet(\'cm\',10)" style="width:60px;height:56px;border-radius:8px;background:#1f2a2a;color:#fff;border:2px solid #f5d9a8;font-size:30px;font-weight:900;cursor:pointer;">+</button>' +
+        '<button onclick="prisSet(\'cm\',5)" style="width:60px;height:56px;border-radius:8px;background:#1f2a2a;color:#fff;border:2px solid #f5d9a8;font-size:30px;font-weight:900;cursor:pointer;">+</button>' +
       '</div>' +
       '<div style="font-size:18px;font-weight:800;margin:18px 0 8px;">3. Hvor tæt er dit hår?</div>' +
       '<div id="pris-d" style="display:flex;flex-wrap:wrap;gap:10px;"></div>' +
