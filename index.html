@@ -2371,12 +2371,12 @@ function findUpcomingAftalerForId(idNum) {
     if (dateKey < todayKey) return; // اليوم أو المستقبل فقط (المقارنة النصية تعمل مع YYYY-MM-DD)
     const dayData = data[dateKey] || {};
     Object.keys(dayData).forEach(function(slotKey){
-      if (slotKey.endsWith('_status') || slotKey.endsWith('_sms') || slotKey.endsWith('_sms2')) return;
+      if (slotKey.endsWith('_status') || slotKey.endsWith('_sms') || slotKey.endsWith('_sms2') || slotKey.endsWith('_tid')) return;
       const val = dayData[slotKey];
       if (!val) return;
       const m = String(val).trim().match(/(\d{3,4})/);
       if (!m || m[1] !== target) return;
-      const time = slotKey.replace(/_R$/, '');
+      const time = dayData[slotKey + '_tid'] || slotKey.replace(/_R$/, '');
       out.push({ dateKey: dateKey, time: time, text: String(val).trim() });
     });
   });
@@ -2466,12 +2466,12 @@ function findUpcomingAftalerFull(idNum, keepDateKey, keepDataKey) {
     if (dateKey < todayKey) return;
     const dayData = data[dateKey] || {};
     Object.keys(dayData).forEach(function(dataKey){
-      if (/_(status|sms|sms2)$/.test(dataKey)) return;
+      if (/_(status|sms|sms2|tid)$/.test(dataKey)) return;
       const val = dayData[dataKey];
       if (!val) return;
       const m = String(val).trim().match(/(\d{3,4})/);
       if (!m || m[1] !== target) return;
-      const time = dataKey.replace(/_R$/, '');
+      const time = dayData[dataKey + '_tid'] || dataKey.replace(/_R$/, '');
       const isNew = (dateKey === keepDateKey && dataKey === keepDataKey);
       // موعد اليوم الذي مرّ وقته لا يُعتبر قادماً (إلا الموعد الذي سُجّل الآن)
       if (!isNew && dateKey === todayKey && _upMinutes(time) < nowMin) return;
@@ -4065,6 +4065,8 @@ function copySMSMsg() {
 // ── Send SMS direkte fra en aftale (langt tryk på ID) ──
 function triggerAftaleSMS(val, dateKey, timeStr, colSide) {
   const t = (val || '').trim();
+  // x108: præcis tid skrevet i tid-feltet (fx 12:45) bruges i SMS i stedet for slot-tiden
+  const _effT = ((loadAftalerData()[dateKey] || {})[timeStr + (colSide || '') + '_tid']) || timeStr;
 
   let name = null, phone = null, custId = null;
 
@@ -4123,7 +4125,7 @@ function triggerAftaleSMS(val, dateKey, timeStr, colSide) {
     'Hej\n' +
     'Vi glæder os til at se dig til din aftale hos os' + _klipTxt + '.\n\n' +
     _dateLine + '\n' +
-    '⏰ Kl. ' + timeStr + '\n\n' +
+    '⏰ Kl. ' + _effT + '\n\n' +
     'Hvis du er forhindret eller ønsker at ændre din tid, bedes du venligst ringe til os på 81 93 51 80 senest én time før aftalen. Du kan ikke svare på denne SMS.\n\n' +
     'Mvh. Lola Klip 🌹';
 
@@ -4152,7 +4154,7 @@ function triggerAftaleSMS(val, dateKey, timeStr, colSide) {
   const _reminder = bookingSent;
   const group = aftaleSameDayGroup(dateKey, grpKey);
   if (!group.some(function(g){ return g.key === selfKey; })) {
-    group.push({ time: timeStr, side: colSide || '', key: selfKey, type: _klipType });
+    group.push({ time: _effT, side: colSide || '', key: selfKey, type: _klipType });
     group.sort(aftaleGroupSort);
   }
   const _typeTxt = function(t){ return t === 'Dame' ? ' (Dame klip)' : t === 'Mend' ? ' (Herre klip)' : ''; };
@@ -4194,7 +4196,7 @@ function triggerAftaleSMS(val, dateKey, timeStr, colSide) {
         'Vi glæder os til at se dig til dine aftaler hos os.\n\n' +
         '📋 Du har i alt ' + n + ' tider hos os.\n\n' +
         _dateLine + '\n' +
-        '⏰ Første tid kl. ' + timeStr + '\n\n' +
+        '⏰ Første tid kl. ' + _effT + '\n\n' +
         _footerMany;
     }
     if (group.length === n) {
@@ -4213,7 +4215,7 @@ function triggerAftaleSMS(val, dateKey, timeStr, colSide) {
       'Vi glæder os til at se dig til dine aftaler hos os.\n\n' +
       '📋 Du har i alt ' + n + ' tider hos os ' + _dayWord + '.\n\n' +
       _dateLine + '\n' +
-      '⏰ Første tid kl. ' + timeStr + '\n\n' +
+      '⏰ Første tid kl. ' + _effT + '\n\n' +
       _footerMany;
   }
   const _sfx = _reminder ? '_sms2' : '_sms';
@@ -4250,7 +4252,7 @@ function aftaleSameDayGroup(dateKey, grpKey) {
     if (im) gk = 'id:' + im[1];
     else { const pm = t.match(/(\d{8,})/); if (pm) gk = 'ph:' + pm[1]; }
     if (gk !== grpKey) return;
-    out.push({ time: m[1], side: m[2] || '', key: k, type: getAftaleType(t) });
+    out.push({ time: day[k + '_tid'] || m[1], side: m[2] || '', key: k, type: getAftaleType(t) });
   });
   out.sort(aftaleGroupSort);
   return out;
@@ -4572,7 +4574,7 @@ function triggerAftaleAfbud(val, dateKey, timeStr, colSide) {
     'Hej\n' +
     'Du har ringet og afmeldt din tid.\n\n' +
     '🗓️ ' + dayName + ' den ' + dateFmt + '\n' +
-    '⏰ Kl. ' + timeStr + '\n\n' +
+    '⏰ Kl. ' + (((loadAftalerData()[dateKey] || {})[timeStr + (colSide || '') + '_tid']) || timeStr) + '\n\n' +
     'Du er altid velkommen til at bestille en ny tid på 81 93 51 80.\n\n' +
     'Mvh. Lola Klip 🌷';
 
@@ -6641,7 +6643,7 @@ function renderMiniCal() {
     const iso = y + '-' + String(mo+1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
     const isToday = iso === todayISO;
     const isSel = iso === selISO;
-    const hasAftale = data[iso] && Object.keys(data[iso]).some(k => !k.includes('_status') && data[iso][k]);
+    const hasAftale = data[iso] && Object.keys(data[iso]).some(k => !k.includes('_status') && !k.includes('_tid') && data[iso][k]);
     // حساب يوم الأسبوع للتلوين (Ma=0..Sø=6)
     const cellDate = new Date(y, mo, d);
     let cellDow = cellDate.getDay();
@@ -6903,6 +6905,7 @@ function renderAftalerSchedule() {
         delete allData[key][statusKey];
         delete allData[key][smsKey];
         delete allData[key][smsKey2];
+        delete allData[key][dataKey + '_tid'];
       }
       saveAftalerData(allData);
       renderAftalerSchedule();
@@ -6963,9 +6966,53 @@ function renderAftalerSchedule() {
         triggerAftaleSyg(val, key, slotKey, colSide);
       };
       col.appendChild(sygBtn);
+      // x108: 👤 flyttet til yderst til højre (adskilt fra de andre knapper)
+      const _cb = makeCardBtn(val);
+      _cb.style.marginLeft = '10px';
+      _cb.style.marginRight = '4px';
+      _cb.style.alignSelf = 'center';
+      _cb.style.flexShrink = '0';
+      col.appendChild(_cb);
     }
 
     return col;
+  }
+
+  // x108: lille felt til præcis tid (fx 12:45) — bruges i SMS i stedet for slot-tiden
+  function makeTidBox(dataKey, tidVal) {
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.inputMode = 'numeric';
+    inp.maxLength = 5;
+    inp.placeholder = 'tid';
+    inp.value = tidVal || '';
+    inp.title = 'Præcis tid (fx 1245)';
+    inp.style.cssText = 'margin:2px 0 0 0;width:52px;height:24px;box-sizing:border-box;text-align:center;border-radius:8px;border:1px solid ' + (tidVal ? '#dc2626' : '#bfdbfe') + ';background:' + (tidVal ? '#fee2e2' : '#eff6ff') + ';color:#b91c1c;font-size:14px;font-weight:900;padding:0;outline:none;font-family:inherit;';
+    inp.addEventListener('click', function(e){ e.stopPropagation(); });
+    inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+    inp.addEventListener('change', function() {
+      const raw = this.value.trim();
+      let norm = '';
+      if (raw) {
+        const d = raw.replace(/[^0-9]/g, '');
+        let h = NaN, mi = 0;
+        if (d.length === 3) { h = parseInt(d.slice(0,1), 10); mi = parseInt(d.slice(1), 10); }
+        else if (d.length === 4) { h = parseInt(d.slice(0,2), 10); mi = parseInt(d.slice(2), 10); }
+        else if (d.length >= 1 && d.length <= 2) { h = parseInt(d, 10); mi = 0; }
+        if (!(h >= 0 && h <= 23 && mi >= 0 && mi <= 59)) {
+          showToast('⚠️ Ugyldig tid – skriv fx 1245');
+          this.value = tidVal || '';
+          return;
+        }
+        norm = String(h).padStart(2,'0') + ':' + String(mi).padStart(2,'0');
+      }
+      const all = loadAftalerData();
+      if (!all[key]) all[key] = {};
+      if (norm) all[key][dataKey + '_tid'] = norm; else delete all[key][dataKey + '_tid'];
+      saveAftalerData(all);
+      renderAftalerSchedule();
+    });
+    return inp;
   }
 
   // 👤 زر فتح البطاقة يوضع داخل خانة الوقت، بعيداً عن أزرار الموعد لتفادي اللمس الخاطئ
@@ -7022,7 +7069,7 @@ function renderAftalerSchedule() {
       timeCell.style.cssText = `width:62px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:${isHour?15:12}px;font-weight:${isHour?900:500};color:${isHour?'#0f172a':'#94a3b8'};border-right:2px solid ${isHour?'#00e5b0':'#e2e8f0'};background:${isHour?'#f0fdf9':'#f8fafc'};`;
       const tLbl = document.createElement('div'); tLbl.textContent = slotKey; timeCell.appendChild(tLbl);
       const leftVal = dayData[slotKey] || '';
-      if (leftVal) timeCell.appendChild(makeCardBtn(leftVal));
+      if (leftVal) timeCell.appendChild(makeTidBox(slotKey, dayData[slotKey + '_tid'] || ''));
       row.appendChild(timeCell);
 
       // العمود الأيسر (البيانات القديمة تبقى هنا)
@@ -7034,7 +7081,7 @@ function renderAftalerSchedule() {
       timeCellMid.style.cssText = `width:62px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:${isHour?15:12}px;font-weight:${isHour?900:500};color:${isHour?'#0f172a':'#94a3b8'};border-left:3mm solid #111;border-right:2px solid ${isHour?'#00e5b0':'#e2e8f0'};background:${isHour?'#f0fdf9':'#f8fafc'};`;
       const tLblM = document.createElement('div'); tLblM.textContent = slotKey; timeCellMid.appendChild(tLblM);
       const rightVal = dayData[slotKey + '_R'] || '';
-      if (rightVal) timeCellMid.appendChild(makeCardBtn(rightVal));
+      if (rightVal) timeCellMid.appendChild(makeTidBox(slotKey + '_R', dayData[slotKey + '_R_tid'] || ''));
       row.appendChild(timeCellMid);
 
       // العمود الأيمن (جديد)
