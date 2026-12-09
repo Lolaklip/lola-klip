@@ -6864,6 +6864,14 @@ function renderAftalerSchedule() {
           const line2 = aftaleVisitText(c, input.value);
           namePrev.innerHTML = '👤 ' + c.name + '<br><span style="font-size:13px;font-weight:700;">' + line2 + '</span>';
           namePrev.style.display = 'block';
+          // تمركز البطاقة في منتصف خانة الكتابة (بعيداً عن أزرار 📩 🔔 ❌ ✍️ Syg 👤)
+          try {
+            const w = inputWrap.offsetWidth;
+            namePrev.style.right = 'auto';
+            namePrev.style.left = (inputWrap.offsetLeft + w / 2) + 'px';
+            namePrev.style.transform = 'translate(-50%,-50%)';
+            namePrev.style.maxWidth = Math.max(120, w - 12) + 'px';
+          } catch(e) {}
           return;
         }
       }
