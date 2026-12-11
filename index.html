@@ -6854,8 +6854,17 @@ function renderAftalerSchedule() {
 
     // 👤 معاينة اسم الزبون مباشرة عند كتابة رقم الـ ID أثناء الحجز
     const namePrev = document.createElement('div');
-    namePrev.style.cssText = 'position:absolute;right:6px;top:50%;transform:translateY(-50%);z-index:30;background:#1d4ed8;color:#fff;font-size:16px;font-weight:800;padding:5px 12px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,0.25);pointer-events:none;display:none;max-width:66%;text-align:center;line-height:1.25;';
+    namePrev.style.cssText = 'position:absolute;right:6px;top:50%;transform:translateY(-50%);z-index:60;background:#1d4ed8;color:#fff;font-size:16px;font-weight:800;padding:5px 12px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,0.25);pointer-events:none;display:none;max-width:66%;text-align:center;line-height:1.25;';
     col.appendChild(namePrev);
+    // x100: سهم صغير يشير إلى خانة الموعد (للأسفل عندما تكون البطاقة فوق الخانة)
+    const namePrevArrow = document.createElement('div');
+    namePrevArrow.style.cssText = 'position:absolute;left:50%;width:0;height:0;border-left:11px solid transparent;border-right:11px solid transparent;transform:translateX(-50%);';
+    namePrev.appendChild(namePrevArrow);
+    const _colZ0 = col.style.zIndex;
+    function hideNamePreview() {
+      namePrev.style.display = 'none';
+      col.style.zIndex = _colZ0;
+    }
     function updateNamePreview() {
       const m = input.value.trim().match(/^(\d{3,4})\b/);
       if (m) {
@@ -6863,22 +6872,45 @@ function renderAftalerSchedule() {
         if (c && c.name) {
           const line2 = aftaleVisitText(c, input.value);
           namePrev.innerHTML = '👤 ' + c.name + '<br><span style="font-size:13px;font-weight:700;">' + line2 + '</span>';
+          namePrev.appendChild(namePrevArrow);
           namePrev.style.display = 'block';
-          // تمركز البطاقة في منتصف خانة الكتابة (بعيداً عن أزرار 📩 🔔 ❌ ✍️ Syg 👤)
+          col.style.zIndex = '50';
+          // x100: البطاقة فوق خانة الموعد (لا تغطي الكتابة) — أو تحتها إذا لا توجد مساحة في الأعلى
           try {
             const w = inputWrap.offsetWidth;
             namePrev.style.right = 'auto';
             namePrev.style.left = (inputWrap.offsetLeft + w / 2) + 'px';
-            namePrev.style.transform = 'translate(-50%,-50%)';
             namePrev.style.maxWidth = Math.max(120, w - 12) + 'px';
+            const gap = 12; // مسافة للسهم
+            const h = namePrev.offsetHeight;
+            const colTop = col.getBoundingClientRect().top;
+            const boxTop = container.getBoundingClientRect().top;
+            const roomAbove = colTop - boxTop;
+            if (roomAbove >= h + gap) {
+              // فوق الخانة — السهم في الأسفل متجه للأسفل
+              namePrev.style.top = (-gap) + 'px';
+              namePrev.style.transform = 'translate(-50%,-100%)';
+              namePrevArrow.style.top = '100%';
+              namePrevArrow.style.bottom = 'auto';
+              namePrevArrow.style.borderTop = '11px solid #1d4ed8';
+              namePrevArrow.style.borderBottom = 'none';
+            } else {
+              // تحت الخانة — السهم في الأعلى متجه للأعلى
+              namePrev.style.top = 'calc(100% + ' + gap + 'px)';
+              namePrev.style.transform = 'translate(-50%,0)';
+              namePrevArrow.style.top = 'auto';
+              namePrevArrow.style.bottom = '100%';
+              namePrevArrow.style.borderBottom = '11px solid #1d4ed8';
+              namePrevArrow.style.borderTop = 'none';
+            }
           } catch(e) {}
           return;
         }
       }
-      namePrev.style.display = 'none';
+      hideNamePreview();
     }
     input.addEventListener('focus', updateNamePreview);
-    input.addEventListener('blur', function(){ namePrev.style.display = 'none'; });
+    input.addEventListener('blur', hideNamePreview);
 
     // ── Langt tryk på aftale-ID → send SMS ──
     (function(){
